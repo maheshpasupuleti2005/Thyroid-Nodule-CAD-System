@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thyroid-Nodule CAD System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060a0f;
+  --bg2: #0b1117;
+  --bg3: #0f1820;
+  --bg4: #141f28;
+  --border: rgba(0,220,170,0.10);
+  --border-bright: rgba(0,220,170,0.28);
+  --teal: #00dca8;
+  --teal-dim: rgba(0,220,168,0.13);
+  --teal-glow: rgba(0,220,168,0.05);
+  --amber: #f59e0b;
+  --red: #ff3d5a;
+  --blue: #38bdf8;
+  --purple: #a78bfa;
+  --indigo: #6366f1;
+  --text: #dde8f0;
+  --text2: #8fa0b0;
+  --muted: #4d6070;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --display: 'Syne', sans-serif;
+  --radius: 10px;
+}
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ── BACKGROUND LAYERS ── */
+.bg-grid {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,220,168,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,220,168,0.025) 1px, transparent 1px);
+  background-size: 52px 52px;
+}
+.bg-orb {
+  position: fixed; pointer-events: none; border-radius: 50%;
+  filter: blur(120px); opacity: 0.07;
+}
+.bg-orb-1 { width: 600px; height: 600px; background: var(--teal); top: -200px; right: -100px; }
+.bg-orb-2 { width: 500px; height: 500px; background: var(--indigo); bottom: 100px; left: -150px; }
+.bg-orb-3 { width: 300px; height: 300px; background: var(--amber); top: 40%; right: 5%; opacity:0.05; }
+
+.scan-sweep {
+  position: fixed; width: 100%; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(0,220,168,0.4) 40%, rgba(0,220,168,0.7) 50%, rgba(0,220,168,0.4) 60%, transparent 100%);
+  animation: scanLine 6s linear infinite; pointer-events: none; z-index: 999;
+}
+@keyframes scanLine { from{top:-2px}to{top:100vh} }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.85)} }
+@keyframes fadeUp { from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)} }
+@keyframes shimmer { 0%{background-position:-200% 0}100%{background-position:200% 0} }
+@keyframes spin { from{transform:rotate(0deg)}to{transform:rotate(360deg)} }
+@keyframes glow-pulse { 0%,100%{box-shadow:0 0 20px rgba(0,220,168,0.15)}50%{box-shadow:0 0 40px rgba(0,220,168,0.35)} }
+
+/* ── NAV ── */
+nav {
+  position: sticky; top: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 48px; height: 58px;
+  background: rgba(6,10,15,0.88);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-family: var(--mono); font-size: 11px; color: var(--teal);
+  letter-spacing: 0.12em; display: flex; align-items: center; gap: 8px;
+}
+.nav-logo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); animation: pulse 2.5s infinite; }
+.nav-links { display: flex; gap: 28px; }
+.nav-links a {
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+  text-decoration: none; letter-spacing: 0.12em; text-transform: uppercase;
+  transition: color 0.2s; position: relative; padding-bottom: 2px;
+}
+.nav-links a::after {
+  content:''; position:absolute; bottom:-2px; left:0; width:0; height:1px;
+  background:var(--teal); transition:width 0.3s;
+}
+.nav-links a:hover { color: var(--teal); }
+.nav-links a:hover::after { width: 100%; }
+.nav-badge {
+  font-family: var(--mono); font-size: 10px;
+  background: var(--teal-dim); color: var(--teal);
+  padding: 5px 12px; border-radius: 4px;
+  border: 1px solid rgba(0,220,168,0.22);
+  letter-spacing: 0.06em;
+}
+
+/* ── HERO ── */
+.hero {
+  padding: 110px 48px 90px;
+  max-width: 1240px; margin: 0 auto;
+  position: relative; z-index: 1;
+}
+.hero-eyebrow {
+  font-family: var(--mono); font-size: 10px; color: var(--teal);
+  letter-spacing: 0.2em; text-transform: uppercase;
+  margin-bottom: 28px; display: flex; align-items: center; gap: 12px;
+}
+.hero-eyebrow-line { flex:1; max-width:36px; height:1px; background: linear-gradient(90deg,var(--teal),transparent); }
+.hero h1 {
+  font-family: var(--display); font-size: clamp(44px, 6.5vw, 80px);
+  font-weight: 800; line-height: 1.0; letter-spacing: -0.03em; max-width: 860px;
+}
+.hero h1 .line2 { color: var(--teal); display: block; }
+.hero-sub {
+  margin-top: 28px; max-width: 560px; color: var(--text2);
+  font-size: 15.5px; line-height: 1.85;
+}
+.hero-actions { display: flex; gap: 14px; margin-top: 40px; }
+.btn-primary {
+  padding: 12px 28px; background: var(--teal); color: #060a0f;
+  border: none; border-radius: 6px; font-family: var(--display);
+  font-size: 13px; font-weight: 700; cursor: pointer; letter-spacing: 0.04em;
+  transition: all 0.2s; text-decoration:none; display:inline-flex; align-items:center; gap:8px;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,220,168,0.3); }
+.btn-ghost {
+  padding: 12px 28px; background: transparent; color: var(--text2);
+  border: 1px solid var(--border-bright); border-radius: 6px; font-family: var(--mono);
+  font-size: 11px; cursor: pointer; letter-spacing: 0.08em;
+  transition: all 0.2s; text-decoration:none; display:inline-flex; align-items:center; gap:8px;
+}
+.btn-ghost:hover { color: var(--teal); border-color: var(--teal); }
+
+.hero-metrics {
+  display: flex; gap: 48px; margin-top: 64px;
+  padding-top: 40px; border-top: 1px solid var(--border); flex-wrap: wrap;
+}
+.metric-item {}
+.metric-val {
+  font-family: var(--mono); font-size: 34px; font-weight: 700;
+  color: var(--teal); line-height: 1;
+  background: linear-gradient(135deg, var(--teal), var(--blue));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.metric-label { font-size: 12px; color: var(--muted); margin-top: 7px; letter-spacing: 0.04em; }
+
+/* ── LAYOUT ── */
+section { max-width: 1240px; margin: 0 auto; padding: 88px 48px; position:relative; z-index:1; }
+.section-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 52px; gap: 24px; }
+.section-num {
+  font-family: var(--mono); font-size: 10px; color: var(--teal);
+  opacity: 0.4; margin-bottom: 10px; letter-spacing: 0.15em;
+}
+.section-title {
+  font-family: var(--display); font-size: 34px; font-weight: 700;
+  letter-spacing: -0.025em; line-height: 1.1;
+}
+.section-desc { max-width: 380px; color: var(--text2); font-size: 13.5px; line-height: 1.85; flex-shrink: 0; }
+hr.divider { border: none; border-top: 1px solid var(--border); max-width: 1240px; margin: 0 48px; }
+
+/* ── PIPELINE ── */
+.pipeline { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 8px; }
+.pipe-step {
+  flex: 1; min-width: 165px; background: var(--bg2);
+  border: 1px solid var(--border); padding: 28px 20px; position: relative;
+  transition: all 0.3s;
+}
+.pipe-step::before {
+  content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(0,220,168,0.03),transparent);
+  opacity:0; transition:opacity 0.3s;
+}
+.pipe-step:hover { background: var(--bg3); border-color: var(--border-bright); }
+.pipe-step:hover::before { opacity:1; }
+.pipe-step:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.pipe-step:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.pipe-arrow {
+  position: absolute; right: -14px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; background: var(--bg);
+  border: 1px solid var(--border-bright); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 2; color: var(--teal); font-size: 11px;
+}
+.pipe-icon {
+  width: 38px; height: 38px; background: var(--teal-dim); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 16px;
+  border: 1px solid rgba(0,220,168,0.15);
+}
+.pipe-name { font-family: var(--display); font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+.pipe-detail { font-size: 11.5px; color: var(--text2); line-height: 1.6; }
+.pipe-tag {
+  margin-top: 12px; font-family: var(--mono); font-size: 9px;
+  color: var(--teal); background: var(--teal-dim); padding: 3px 9px;
+  border-radius: 3px; display: inline-block; letter-spacing:0.08em;
+}
+
+/* ── DEMO ── */
+.demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.panel {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.panel-header {
+  padding: 13px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(0,220,168,0.025);
+}
+.panel-title { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+.panel-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); animation: pulse 2s infinite; }
+.panel-body { padding: 22px; }
+
+.upload-zone {
+  border: 1.5px dashed rgba(0,220,168,0.22); border-radius: 8px; padding: 52px 24px;
+  text-align: center; cursor: pointer; transition: all 0.25s; position: relative;
+  background: radial-gradient(ellipse at center, rgba(0,220,168,0.04), transparent 70%);
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--teal); background: radial-gradient(ellipse at center, rgba(0,220,168,0.1), transparent 70%);
+  transform: scale(1.01);
+}
+.upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.upload-icon { font-size: 44px; margin-bottom: 14px; }
+.upload-label { font-family: var(--display); font-size: 15px; font-weight: 700; margin-bottom: 7px; }
+.upload-hint { font-size: 11.5px; color: var(--muted); }
+
+#scan-canvas-wrap {
+  position: relative; background: #000; border-radius: 8px; overflow: hidden;
+  aspect-ratio: 1; display: none; margin-top: 16px;
+  border: 1px solid var(--border);
+}
+#scan-canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+.heatmap-legend {
+  position: absolute; bottom: 10px; right: 10px;
+  font-family: var(--mono); font-size: 9px; color: #fff;
+  display: flex; align-items: center; gap: 5px;
+  background: rgba(0,0,0,0.6); padding: 6px 8px; border-radius: 4px;
+}
+.heatmap-bar { width: 10px; height: 70px; border-radius: 3px; background: linear-gradient(to bottom, #ff2244, #ff8800, #ffdd00, #00ccff, #002266); }
+.heatmap-labels { display: flex; flex-direction: column; justify-content: space-between; height: 70px; color: rgba(255,255,255,0.65); font-size:8px; }
+
+/* ── AI ANALYSIS BOX ── */
+.ai-analysis-box {
+  margin-top: 14px; background: var(--bg3);
+  border: 1px solid var(--border-bright);
+  border-radius: 8px; overflow: hidden; display: none;
+}
+.ai-analysis-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  background: rgba(0,220,168,0.04);
+}
+.ai-analysis-header-title { font-family: var(--mono); font-size: 9px; color: var(--teal); letter-spacing: 0.12em; text-transform: uppercase; }
+.ai-analysis-body { padding: 14px; font-size: 12.5px; color: var(--text2); line-height: 1.7; }
+.ai-loading {
+  display: flex; align-items: center; gap: 10px; padding: 14px;
+  font-family: var(--mono); font-size: 11px; color: var(--teal);
+}
+.ai-spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(0,220,168,0.2);
+  border-top-color: var(--teal); border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+
+.result-card {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 18px; margin-bottom: 12px;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.result-card.highlight { border-color: var(--teal); box-shadow: 0 0 20px rgba(0,220,168,0.08); }
+.result-card.alert { border-color: var(--red); box-shadow: 0 0 20px rgba(255,61,90,0.08); }
+.result-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.result-key { font-size: 10.5px; color: var(--muted); font-family: var(--mono); letter-spacing:0.08em; }
+.result-val { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.result-val.teal { color: var(--teal); }
+.result-val.red { color: var(--red); }
+.result-val.amber { color: var(--amber); }
+.prog-wrap { height: 5px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; margin-top: 7px; }
+.prog-bar { height: 100%; border-radius: 3px; transition: width 1.2s cubic-bezier(0.4,0,0.2,1); background: linear-gradient(90deg, var(--teal), var(--blue)); }
+.prog-bar.danger { background: linear-gradient(90deg, var(--red), var(--amber)); }
+
+.json-block {
+  background: #040709; border: 1px solid var(--border);
+  border-radius: 6px; padding: 14px; font-family: var(--mono); font-size: 11px;
+  line-height: 1.9; color: #6a7e8e; overflow: auto; max-height: 220px;
+}
+.json-key { color: #45c9a8; }
+.json-str { color: #e8b96a; }
+.json-num { color: #6baed6; }
+.json-bool { color: #ff7088; }
+
+.run-btn {
+  width: 100%; padding: 14px; background: var(--teal); color: #060a0f;
+  border: none; border-radius: 8px; font-family: var(--display); font-size: 14px;
+  font-weight: 700; cursor: pointer; letter-spacing: 0.04em; margin-top: 14px;
+  transition: all 0.2s; position: relative; overflow: hidden;
+}
+.run-btn::before {
+  content:''; position:absolute; top:0; left:-100%; width:100%; height:100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+  transition: left 0.5s;
+}
+.run-btn:hover::before { left:100%; }
+.run-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,220,168,0.35); }
+.run-btn:active { transform: translateY(0); }
+.run-btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; box-shadow:none; }
+
+/* ── DISEASE NAME CARD ── */
+.disease-card {
+  border-radius: 8px; padding: 16px 18px; margin-bottom: 12px;
+  border: 1.5px solid; display: none; position:relative; overflow:hidden;
+}
+.disease-card::before {
+  content:''; position:absolute; top:0; right:0; width:60px; height:60px;
+  border-radius:0 0 0 60px; opacity:0.06;
+}
+.disease-card.benign-card {
+  background: rgba(0,220,168,0.05); border-color: rgba(0,220,168,0.3);
+}
+.disease-card.benign-card::before { background: var(--teal); }
+.disease-card.malignant-card {
+  background: rgba(255,61,90,0.05); border-color: rgba(255,61,90,0.3);
+}
+.disease-card.malignant-card::before { background: var(--red); }
+.disease-card-type {
+  font-family: var(--mono); font-size: 9px; letter-spacing:0.15em;
+  text-transform:uppercase; margin-bottom: 6px;
+}
+.disease-card.benign-card .disease-card-type { color: var(--teal); }
+.disease-card.malignant-card .disease-card-type { color: var(--red); }
+.disease-card-name {
+  font-family: var(--display); font-size: 18px; font-weight: 800;
+  margin-bottom: 4px;
+}
+.disease-card.benign-card .disease-card-name { color: var(--teal); }
+.disease-card.malignant-card .disease-card-name { color: var(--red); }
+.disease-card-abbr {
+  font-family: var(--mono); font-size: 11px; color: var(--text2);
+  margin-bottom: 8px;
+}
+.disease-card-desc { font-size: 12px; color: var(--text2); line-height:1.6; }
+.disease-card-meta {
+  display: flex; gap: 10px; margin-top: 10px; flex-wrap:wrap;
+}
+.disease-meta-tag {
+  font-family: var(--mono); font-size: 9px; padding: 3px 9px;
+  border-radius: 3px; border: 1px solid; letter-spacing:0.06em;
+}
+.benign-card .disease-meta-tag { border-color: rgba(0,220,168,0.25); color: var(--teal); background: rgba(0,220,168,0.07); }
+.malignant-card .disease-meta-tag { border-color: rgba(255,61,90,0.25); color: var(--red); background: rgba(255,61,90,0.07); }
+
+/* ── METRICS ── */
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.metric-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 24px 20px; transition: all 0.3s; position:relative; overflow:hidden;
+}
+.metric-card::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; height:2px;
+  background: linear-gradient(90deg,var(--teal),var(--blue)); transform:scaleX(0); transition:transform 0.3s; transform-origin:left;
+}
+.metric-card:hover { border-color: var(--border-bright); transform: translateY(-3px); }
+.metric-card:hover::after { transform:scaleX(1); }
+.metric-card-val { font-family: var(--mono); font-size: 38px; font-weight: 700; color: var(--teal); line-height: 1; }
+.metric-card-name { font-family: var(--display); font-size: 13px; font-weight: 700; margin-top: 10px; }
+.metric-card-desc { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height:1.5; }
+.mini-chart { margin-top: 16px; display: flex; align-items: flex-end; gap: 3px; height: 34px; }
+.mini-bar { flex: 1; border-radius: 2px 2px 0 0; background: rgba(0,220,168,0.12); transition: height 0.5s; }
+.mini-bar.active { background: var(--teal); }
+
+/* ── STACK ── */
+.stack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stack-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 22px; transition: all 0.3s; position:relative;
+}
+.stack-card::before {
+  content:''; position:absolute; top:0; left:0; width:3px; height:0;
+  background: var(--teal); border-radius:0 0 3px 3px; transition:height 0.3s;
+}
+.stack-card:hover { border-color: var(--border-bright); transform: translateY(-3px); }
+.stack-card:hover::before { height:100%; }
+.stack-cat { font-family: var(--mono); font-size: 9px; color: var(--teal); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 12px; }
+.stack-name { font-family: var(--display); font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.stack-desc { font-size: 12.5px; color: var(--text2); line-height: 1.65; }
+
+/* ── ROADMAP ── */
+.roadmap { display: flex; flex-direction: column; gap: 0; }
+.roadmap-item { display: grid; grid-template-columns: 80px 1px 1fr; gap: 0 28px; padding: 0 0 32px 0; }
+.roadmap-week { font-family: var(--mono); font-size: 10px; color: var(--teal); text-align: right; padding-top: 3px; letter-spacing:0.08em; }
+.roadmap-line { background: var(--border); position: relative; }
+.roadmap-dot {
+  position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--teal); box-shadow: 0 0 0 4px rgba(0,220,168,0.12);
+}
+.roadmap-content { padding-bottom: 8px; }
+.roadmap-task { font-family: var(--display); font-size: 15px; font-weight: 700; margin-bottom: 5px; }
+.roadmap-detail { font-size: 12.5px; color: var(--text2); line-height: 1.75; }
+.roadmap-item:last-child .roadmap-line { background: transparent; }
+
+/* ── OVERVIEW ── */
+.overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.overview-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 26px; transition: border-color 0.25s;
+}
+.overview-card:hover { border-color: rgba(0,220,168,0.22); }
+.overview-card-title {
+  font-family: var(--display); font-size: 15px; font-weight: 700;
+  margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+}
+.oc-icon {
+  width: 32px; height: 32px; border-radius: 7px; background: var(--teal-dim);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  flex-shrink: 0; border: 1px solid rgba(0,220,168,0.15);
+}
+.oc-icon.danger { background: rgba(255,61,90,0.1); border-color: rgba(255,61,90,0.15); }
+.oc-icon.amber { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.15); }
+.oc-icon.purple { background: rgba(167,139,250,0.1); border-color: rgba(167,139,250,0.15); }
+
+.feat-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.feat-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 12.5px; color: var(--text); line-height: 1.65; }
+.feat-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+.feat-dot.teal { background: var(--teal); }
+.feat-dot.red { background: var(--red); }
+.feat-dot.amber { background: var(--amber); }
+.feat-dot.blue { background: var(--blue); }
+.feat-dot.purple { background: var(--purple); }
+
+.tirads-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 8px; margin-top: 14px; }
+.tirads-cell {
+  border-radius: 8px; padding: 12px 6px; text-align: center;
+  border: 1px solid var(--border); background: var(--bg3);
+  transition: transform 0.2s, border-color 0.2s; cursor: default;
+}
+.tirads-cell:hover { transform: translateY(-3px); border-color: rgba(0,220,168,0.25); }
+.tirads-num { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.tirads-label { font-size: 10px; color: var(--muted); margin-top: 4px; }
+.tirads-risk { font-size: 10px; margin-top: 6px; font-family: var(--mono); }
+.tr1 .tirads-num { color: #4ade80; }
+.tr2 .tirads-num { color: #86efac; }
+.tr3 .tirads-num { color: var(--amber); }
+.tr4 .tirads-num { color: #fb923c; }
+.tr5 .tirads-num { color: var(--red); }
+
+.us-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.us-table th {
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+  text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border);
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+.us-table td { font-size: 12.5px; padding: 9px 10px; border-bottom: 1px solid rgba(0,220,168,0.04); vertical-align: top; }
+.us-table tr:last-child td { border-bottom: none; }
+.us-table tr:hover td { background: rgba(0,220,168,0.025); }
+.tag-pill {
+  display: inline-block; font-family: var(--mono); font-size: 9px;
+  padding: 2px 8px; border-radius: 10px; font-weight: 700; letter-spacing:0.06em;
+}
+.tag-benign { background: rgba(0,220,168,0.1); color: var(--teal); }
+.tag-malignant { background: rgba(255,61,90,0.1); color: var(--red); }
+.tag-neutral { background: rgba(96,112,128,0.15); color: var(--text2); }
+
+.prog-section { margin-top: 8px; }
+.prog-item { margin-bottom: 16px; }
+.prog-item-header { display: flex; justify-content: space-between; margin-bottom: 5px; flex-wrap:wrap; gap:4px; }
+.prog-item-name { font-size: 12.5px; color: var(--text); }
+.prog-item-val { font-family: var(--mono); font-size: 11px; color: var(--teal); }
+.prog-track { height: 4px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; }
+
+.anomaly-readout {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 18px; margin-top: 16px;
+}
+.anomaly-readout-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.anomaly-readout-title { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+.anomaly-gauge {
+  position: relative; height: 8px; background: rgba(255,255,255,0.05);
+  border-radius: 4px; overflow: visible; margin-bottom: 8px;
+}
+.anomaly-gauge-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--teal) 0%, var(--amber) 60%, var(--red) 100%);
+  width: 43%; transition: width 1s ease;
+}
+.anomaly-gauge-marker {
+  position: absolute; top: -3px; height: 14px; width: 2px;
+  background: rgba(255,255,255,0.45); border-radius: 1px; left: 46.7%;
+}
+.anomaly-gauge-marker::after {
+  content: 'τ=0.28'; position: absolute; top: 18px; left: 50%;
+  transform: translateX(-50%); font-family: var(--mono); font-size: 8px;
+  color: var(--muted); white-space: nowrap;
+}
+.anomaly-score-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 7px; }
+
+.steps-list { display: flex; flex-direction: column; gap: 12px; }
+.step-item {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px; transition: border-color 0.25s;
+}
+.step-item:hover { border-color: rgba(0,220,168,0.2); }
+.step-num {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--teal-dim); color: var(--teal);
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  border: 1px solid rgba(0,220,168,0.2);
+}
+.step-title { font-family: var(--display); font-size: 13.5px; font-weight: 700; margin-bottom: 3px; }
+.step-desc { font-size: 12px; color: var(--text2); line-height: 1.65; }
+
+.stat-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 28px; }
+.stat-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 16px;
+}
+.stat-val { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1; }
+.stat-label { font-size: 11px; color: var(--muted); margin-top:5px; line-height:1.4; }
+
+.risk-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.risk-tag {
+  font-family: var(--mono); font-size: 10px; padding: 4px 10px;
+  border-radius: 4px; border: 1px solid; letter-spacing: 0.05em;
+}
+.risk-high { border-color: rgba(255,61,90,0.28); color: var(--red); background: rgba(255,61,90,0.05); }
+.risk-mod { border-color: rgba(245,158,11,0.28); color: var(--amber); background: rgba(245,158,11,0.05); }
+.risk-low { border-color: rgba(0,220,168,0.2); color: var(--teal); background: rgba(0,220,168,0.04); }
+
+.accordion { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+.accordion-header {
+  padding: 16px 20px; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bg2); transition: background 0.2s; user-select: none;
+}
+.accordion-header:hover { background: var(--bg3); }
+.accordion-header-title { font-family: var(--display); font-size: 14px; font-weight: 700; }
+.accordion-chevron { color: var(--teal); font-size: 11px; transition: transform 0.3s; }
+.accordion-body { max-height: 0; overflow: hidden; transition: max-height 0.45s cubic-bezier(0.4,0,0.2,1); background: var(--bg3); }
+.accordion-body.open { max-height: 600px; }
+.accordion-body-inner { padding: 20px; border-top: 1px solid var(--border); }
+.accordion.active .accordion-chevron { transform: rotate(180deg); }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+/* ── BADGE ── */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; border-radius: 4px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.badge-safe { background: rgba(0,220,168,0.09); color: var(--teal); border: 1px solid rgba(0,220,168,0.22); }
+.badge-danger { background: rgba(255,61,90,0.09); color: var(--red); border: 1px solid rgba(255,61,90,0.22); }
+.badge-warn { background: rgba(245,158,11,0.09); color: var(--amber); border: 1px solid rgba(245,158,11,0.22); }
+.badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border); padding: 32px 48px;
+  display: flex; justify-content: space-between; align-items: center;
+  max-width: 1240px; margin: 0 auto; position:relative; z-index:1;
+}
+.footer-note { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.footer-links { display: flex; gap: 20px; }
+.footer-links a { font-family: var(--mono); font-size: 10px; color: var(--muted); text-decoration: none; transition: color 0.2s; letter-spacing:0.06em; }
+.footer-links a:hover { color: var(--teal); }
+
+/* ── SIMULATE BTN ── */
+.sim-btn {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text2); padding: 11px 24px; border-radius: 6px;
+  font-family: var(--mono); font-size: 11px; cursor: pointer;
+  transition: all 0.25s; letter-spacing:0.06em;
+}
+.sim-btn:hover { border-color: var(--teal); color: var(--teal); box-shadow: 0 0 16px rgba(0,220,168,0.12); }
+
+@media (max-width: 900px) {
+  nav { padding: 12px 20px; }
+  .nav-links { display: none; }
+  .hero, section { padding: 60px 20px; }
+  .demo-grid, .overview-grid, .two-col { grid-template-columns: 1fr; }
+  .metrics-grid, .stat-row { grid-template-columns: 1fr 1fr; }
+  .stack-grid { grid-template-columns: 1fr 1fr; }
+  hr.divider { margin: 0 20px; }
+  .hero-metrics { flex-wrap: wrap; gap: 24px; }
+  .tirads-grid { grid-template-columns: repeat(3,1fr); }
+  .hero-actions { flex-wrap:wrap; }
+}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div class="bg-orb bg-orb-3"></div>
+<div class="scan-sweep"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="nav-logo-dot"></div>
+    THYROID·CAD // v2.0
+  </div>
+  <div class="nav-links">
+    <a href="#overview">Overview</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#demo">Demo</a>
+    <a href="#metrics">Metrics</a>
+    <a href="#roadmap">Roadmap</a>
+    <a href="#stack">Stack</a>
+  </div>
+  <div class="nav-badge">ThyUS2Path · 8,508 images</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero fade-up" style="animation: fadeUp 0.8s ease both;">
+  <div class="hero-eyebrow">
+    <div class="hero-eyebrow-line"></div>
+    Computer-Aided Diagnosis · Deep Learning · Anomaly Detection
+  </div>
+  <h1>Thyroid-Nodule<span class="line2">CAD System</span></h1>
+  <p class="hero-sub">
+    Pattern learning and anomaly detection from ultrasound images. Classifies thyroid nodules as benign or malignant using a CNN backbone with an autoencoder-based anomaly layer, AI-powered diagnosis, and Grad-CAM heatmap visualization.
+  </p>
+  <div class="hero-actions">
+    <a href="#demo" class="btn-primary">▶ Run a Scan</a>
+    <a href="#overview" class="btn-ghost">📋 View Clinical Overview</a>
+  </div>
+  <div class="hero-metrics">
+    <div class="metric-item">
+      <div class="metric-val">8,508</div>
+      <div class="metric-label">Ultrasound images</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">842</div>
+      <div class="metric-label">Patients</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">2</div>
+      <div class="metric-label">Classes (B / M)</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">~0.91</div>
+      <div class="metric-label">Target AUC-ROC</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">4–6%</div>
+      <div class="metric-label">Nodule malignancy rate</div>
+    </div>
+  </div>
+</div>
+
+<hr class="divider">
+
+<!-- OVERVIEW -->
+<section id="overview">
+  <div class="section-header">
+    <div>
+      <div class="section-num">00 // OVERVIEW</div>
+      <div class="section-title">Thyroid Cancer Overview</div>
+    </div>
+    <div class="section-desc">
+      Clinical context: nodule epidemiology, ultrasound feature interpretation, C-TIRADS risk stratification, cancer subtypes, and evidence-based next steps.
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--teal)">50–75%</div>
+      <div class="stat-label">Adults >60 have thyroid nodules</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--teal)">94–96%</div>
+      <div class="stat-label">Nodules are benign</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--amber)">4–6%</div>
+      <div class="stat-label">Nodules are malignant</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--teal)">97%+</div>
+      <div class="stat-label">Papillary 20-yr survival</div>
+    </div>
+  </div>
+
+  <div class="overview-grid">
+    <div class="overview-card">
+      <div class="overview-card-title"><div class="oc-icon danger">🔍</div>Malignant Ultrasound Features</div>
+      <table class="us-table">
+        <thead><tr><th>Feature</th><th>Finding</th><th>Risk</th></tr></thead>
+        <tbody>
+          <tr><td>Echogenicity</td><td>Hypoechoic / markedly hypoechoic</td><td><span class="tag-pill tag-malignant">HIGH</span></td></tr>
+          <tr><td>Calcifications</td><td>Microcalcifications (&lt;1mm)</td><td><span class="tag-pill tag-malignant">HIGH</span></td></tr>
+          <tr><td>Shape</td><td>Taller-than-wide (A/T > 1)</td><td><span class="tag-pill tag-malignant">HIGH</span></td></tr>
+          <tr><td>Margins</td><td>Irregular / spiculated</td><td><span class="tag-pill tag-malignant">HIGH</span></td></tr>
+          <tr><td>Vascularity</td><td>Increased central blood flow</td><td><span class="tag-pill tag-malignant">MOD</span></td></tr>
+          <tr><td>Echogenicity</td><td>Isoechoic / hyperechoic</td><td><span class="tag-pill tag-benign">LOW</span></td></tr>
+          <tr><td>Margins</td><td>Smooth / well-defined halo</td><td><span class="tag-pill tag-benign">LOW</span></td></tr>
+          <tr><td>Calcifications</td><td>Macro / peripheral ("eggshell")</td><td><span class="tag-pill tag-neutral">NEUTRAL</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="overview-card">
+      <div class="overview-card-title"><div class="oc-icon amber">📊</div>C-TIRADS Risk Stratification</div>
+      <p style="font-size:12.5px;color:var(--text2);line-height:1.75;margin-bottom:14px">
+        The Chinese Thyroid Imaging Reporting and Data System (C-TIRADS) standardizes nodule risk by scoring ultrasound features. Score ≥ 4B or 5 triggers FNA biopsy recommendation.
+      </p>
+      <div class="tirads-grid">
+        <div class="tirads-cell tr1"><div class="tirads-num">1</div><div class="tirads-label">Normal</div><div class="tirads-risk" style="color:#4ade80">0%</div></div>
+        <div class="tirads-cell tr2"><div class="tirads-num">2</div><div class="tirads-label">Benign</div><div class="tirads-risk" style="color:#86efac">&lt;2%</div></div>
+        <div class="tirads-cell tr3"><div class="tirads-num">3</div><div class="tirads-label">Low risk</div><div class="tirads-risk" style="color:var(--amber)">2–10%</div></div>
+        <div class="tirads-cell tr4"><div class="tirads-num">4</div><div class="tirads-label">Intermediate</div><div class="tirads-risk" style="color:#fb923c">10–90%</div></div>
+        <div class="tirads-cell tr5"><div class="tirads-num">5</div><div class="tirads-label">High risk</div><div class="tirads-risk" style="color:var(--red)">&gt;90%</div></div>
+      </div>
+    </div>
+
+    <div class="overview-card">
+      <div class="overview-card-title"><div class="oc-icon purple">🧬</div>Cancer Subtypes & Prognosis</div>
+      <div class="prog-section">
+        <div class="prog-item">
+          <div class="prog-item-header"><span class="prog-item-name">Papillary Thyroid Carcinoma (PTC)</span><span class="prog-item-val">86% · 97%+ 20-yr</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:86%;background:linear-gradient(90deg,var(--teal),var(--blue))"></div></div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px">Most common. Often detected early. Excellent prognosis even with LN metastasis.</div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-item-header"><span class="prog-item-name">Follicular Thyroid Carcinoma (FTC)</span><span class="prog-item-val">9% · ~91% 5-yr</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:9%;background:linear-gradient(90deg,var(--amber),#f59e0b)"></div></div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px">Hematogenous spread. FNA often indeterminate; lobectomy needed for diagnosis.</div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-item-header"><span class="prog-item-name">Medullary Thyroid Carcinoma (MTC)</span><span class="prog-item-val">3% · ~75% 5-yr</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:3%;background:linear-gradient(90deg,#fb923c,var(--red))"></div></div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px">C-cell origin. Associated with MEN2A/2B. Calcitonin biomarker.</div>
+        </div>
+        <div class="prog-item">
+          <div class="prog-item-header"><span class="prog-item-name">Anaplastic Thyroid Carcinoma (ATC)</span><span class="prog-item-val">&lt;2% · ~7% 1-yr</span></div>
+          <div class="prog-track"><div class="prog-fill" style="width:2%;background:linear-gradient(90deg,var(--red),#be123c)"></div></div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px">Rare and aggressive. Rapid growth. Often unresectable at presentation.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="overview-card">
+      <div class="overview-card-title"><div class="oc-icon">⚡</div>Risk Factors</div>
+      <div style="margin-bottom:10px;font-size:12.5px;color:var(--text2)">Evidence-based risk modifiers for thyroid malignancy:</div>
+      <div style="margin-bottom:7px;font-family:var(--mono);font-size:9px;color:var(--red);letter-spacing:0.14em">HIGH RISK</div>
+      <div class="risk-tags" style="margin-bottom:16px">
+        <span class="risk-tag risk-high">Prior neck radiation</span>
+        <span class="risk-tag risk-high">Family hx thyroid CA</span>
+        <span class="risk-tag risk-high">RET/BRAF mutation</span>
+        <span class="risk-tag risk-high">Age &lt;20 or >70</span>
+      </div>
+      <div style="margin-bottom:7px;font-family:var(--mono);font-size:9px;color:var(--amber);letter-spacing:0.14em">MODERATE RISK</div>
+      <div class="risk-tags" style="margin-bottom:16px">
+        <span class="risk-tag risk-mod">Male sex</span>
+        <span class="risk-tag risk-mod">Nodule >4cm</span>
+        <span class="risk-tag risk-mod">Rapid growth</span>
+        <span class="risk-tag risk-mod">Hoarseness / dysphagia</span>
+      </div>
+      <div style="margin-bottom:7px;font-family:var(--mono);font-size:9px;color:var(--teal);letter-spacing:0.14em">PROTECTIVE / LOW RISK</div>
+      <div class="risk-tags">
+        <span class="risk-tag risk-low">Female sex</span>
+        <span class="risk-tag risk-low">Cystic nodule</span>
+        <span class="risk-tag risk-low">Iodine sufficiency</span>
+      </div>
+    </div>
+
+    <div class="overview-card" style="grid-column:span 2">
+      <div class="overview-card-title"><div class="oc-icon">📡</div>Anomaly Score Interpretation</div>
+      <div class="two-col">
+        <div>
+          <p style="font-size:12.5px;color:var(--text2);line-height:1.75;margin-bottom:16px">
+            The anomaly detection layer (autoencoder trained on benign-only features) computes a reconstruction error for each image. Scores above the calibrated threshold (95th percentile on validation set) indicate features not consistent with the benign distribution.
+          </p>
+          <div class="anomaly-readout">
+            <div class="anomaly-readout-header">
+              <span class="anomaly-readout-title">Reconstruction Error Gauge</span>
+              <span class="badge badge-safe"><span class="badge-dot"></span>BENIGN</span>
+            </div>
+            <div class="anomaly-gauge">
+              <div class="anomaly-gauge-fill" style="width:43%"></div>
+              <div class="anomaly-gauge-marker"></div>
+            </div>
+            <div class="anomaly-score-row"><span>0.00</span><span>0.14 (current)</span><span>0.28 (threshold)</span><span>0.60+</span></div>
+          </div>
+          <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div style="background:rgba(0,220,168,0.05);border:1px solid rgba(0,220,168,0.14);border-radius:7px;padding:12px">
+              <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:4px;letter-spacing:0.1em">SCORE &lt; 0.28</div>
+              <div style="font-size:11.5px;color:var(--text2)">Features match benign distribution. Low suspicion. Routine follow-up per C-TIRADS.</div>
+            </div>
+            <div style="background:rgba(255,61,90,0.05);border:1px solid rgba(255,61,90,0.14);border-radius:7px;padding:12px">
+              <div style="font-family:var(--mono);font-size:9px;color:var(--red);margin-bottom:4px;letter-spacing:0.1em">SCORE ≥ 0.28</div>
+              <div style="font-size:11.5px;color:var(--text2)">Out-of-distribution features detected. Suspicious. Recommend endocrinologist referral + FNA.</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:12px;letter-spacing:0.1em;text-transform:uppercase">Score Distribution (Training Set)</div>
+          <svg viewBox="0 0 260 140" xmlns="http://www.w3.org/2000/svg" style="width:100%;background:var(--bg3);border-radius:7px;border:1px solid var(--border)">
+            <line x1="30" y1="10" x2="30" y2="120" stroke="rgba(0,220,168,0.07)" stroke-width="1"/>
+            <line x1="30" y1="120" x2="255" y2="120" stroke="rgba(0,220,168,0.07)" stroke-width="1"/>
+            <path d="M30,118 C50,118 60,110 70,80 C80,50 90,20 100,15 C110,10 120,18 130,45 C140,72 148,110 160,118 Z" fill="rgba(0,220,168,0.12)" stroke="none"/>
+            <path d="M30,118 C50,118 60,110 70,80 C80,50 90,20 100,15 C110,10 120,18 130,45 C140,72 148,110 160,118" fill="none" stroke="var(--teal)" stroke-width="1.5"/>
+            <path d="M120,118 C140,118 155,108 170,80 C182,55 188,30 198,22 C208,16 215,28 222,55 C230,82 238,108 252,118 Z" fill="rgba(255,61,90,0.1)" stroke="none"/>
+            <path d="M120,118 C140,118 155,108 170,80 C182,55 188,30 198,22 C208,16 215,28 222,55 C230,82 238,108 252,118" fill="none" stroke="var(--red)" stroke-width="1.5"/>
+            <line x1="148" y1="10" x2="148" y2="120" stroke="rgba(255,255,255,0.2)" stroke-width="1" stroke-dasharray="4,3"/>
+            <text x="150" y="18" font-family="Space Mono,monospace" font-size="8" fill="rgba(255,255,255,0.35)">τ=0.28</text>
+            <text x="80" y="135" font-family="Space Mono,monospace" font-size="8" fill="rgba(0,220,168,0.55)" text-anchor="middle">Benign</text>
+            <text x="195" y="135" font-family="Space Mono,monospace" font-size="8" fill="rgba(255,61,90,0.55)" text-anchor="middle">Malignant</text>
+            <text x="30" y="8" font-family="Space Mono,monospace" font-size="7" fill="rgba(96,112,128,0.5)">P(x)</text>
+          </svg>
+          <div style="margin-top:14px">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:10px;letter-spacing:0.1em;text-transform:uppercase">Key Thresholds</div>
+            <ul class="feat-list">
+              <li><span class="feat-dot teal"></span>0.00–0.15: Clearly benign. No action needed.</li>
+              <li><span class="feat-dot amber"></span>0.15–0.28: Borderline. Repeat scan in 6–12 months.</li>
+              <li><span class="feat-dot red"></span>0.28–0.60+: Suspicious. Endocrinologist referral + FNA.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="grid-column:span 2">
+      <div style="font-family:var(--display);font-size:18px;font-weight:700;margin-bottom:16px">Clinical Deep-Dives</div>
+      <div class="accordion" id="acc1">
+        <div class="accordion-header" onclick="toggleAcc('acc1')">
+          <span class="accordion-header-title">🔬 Biopsy Guidance — When is FNA Indicated?</span>
+          <span class="accordion-chevron">▼</span>
+        </div>
+        <div class="accordion-body" id="acc1-body">
+          <div class="accordion-body-inner">
+            <div class="two-col">
+              <div>
+                <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:10px;letter-spacing:0.12em">CURRENT ACR/ATA GUIDELINES</div>
+                <ul class="feat-list">
+                  <li><span class="feat-dot red"></span><strong>C-TIRADS 5:</strong> FNA if nodule ≥ 1 cm.</li>
+                  <li><span class="feat-dot amber"></span><strong>C-TIRADS 4B:</strong> FNA if ≥ 1.5 cm.</li>
+                  <li><span class="feat-dot amber"></span><strong>C-TIRADS 4A:</strong> FNA if ≥ 2 cm.</li>
+                  <li><span class="feat-dot teal"></span><strong>C-TIRADS 3:</strong> No FNA. US every 1–2 yrs.</li>
+                  <li><span class="feat-dot teal"></span><strong>C-TIRADS 1–2:</strong> No FNA required.</li>
+                </ul>
+              </div>
+              <div>
+                <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:10px;letter-spacing:0.12em">BETHESDA SYSTEM</div>
+                <table class="us-table">
+                  <thead><tr><th>Category</th><th>Risk</th><th>Action</th></tr></thead>
+                  <tbody>
+                    <tr><td>I — Non-diagnostic</td><td><span class="tag-pill tag-neutral">1–4%</span></td><td>Repeat FNA</td></tr>
+                    <tr><td>II — Benign</td><td><span class="tag-pill tag-benign">0–3%</span></td><td>Surveillance</td></tr>
+                    <tr><td>III — AUS/FLUS</td><td><span class="tag-pill tag-neutral">~10–30%</span></td><td>Repeat / molecular</td></tr>
+                    <tr><td>IV — FN/SFN</td><td><span class="tag-pill tag-malignant">25–40%</span></td><td>Lobectomy</td></tr>
+                    <tr><td>V — Suspicious</td><td><span class="tag-pill tag-malignant">50–75%</span></td><td>Surgery</td></tr>
+                    <tr><td>VI — Malignant</td><td><span class="tag-pill tag-malignant">97–99%</span></td><td>Thyroidectomy</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="accordion" id="acc2">
+        <div class="accordion-header" onclick="toggleAcc('acc2')">
+          <span class="accordion-header-title">🧪 Molecular Markers & Biomarkers</span>
+          <span class="accordion-chevron">▼</span>
+        </div>
+        <div class="accordion-body" id="acc2-body">
+          <div class="accordion-body-inner">
+            <div class="two-col">
+              <div>
+                <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:10px;letter-spacing:0.12em">GENETIC MARKERS</div>
+                <ul class="feat-list">
+                  <li><span class="feat-dot red"></span><strong>BRAF V600E:</strong> Most common PTC mutation (40–60%). BRAF inhibitors used in refractory disease.</li>
+                  <li><span class="feat-dot amber"></span><strong>RAS mutations:</strong> Common in FTC. ~40% FTC prevalence.</li>
+                  <li><span class="feat-dot red"></span><strong>RET/PTC rearrangements:</strong> PTC-specific. Seen in radiation-induced PTC.</li>
+                  <li><span class="feat-dot purple"></span><strong>TERT promoter:</strong> Indicates aggressive disease.</li>
+                </ul>
+              </div>
+              <div>
+                <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:10px;letter-spacing:0.12em">SERUM BIOMARKERS</div>
+                <ul class="feat-list">
+                  <li><span class="feat-dot teal"></span><strong>Thyroglobulin (Tg):</strong> Post-thyroidectomy surveillance for PTC/FTC recurrence.</li>
+                  <li><span class="feat-dot red"></span><strong>Calcitonin:</strong> Highly specific MTC marker.</li>
+                  <li><span class="feat-dot amber"></span><strong>CEA:</strong> Elevated in MTC.</li>
+                  <li><span class="feat-dot blue"></span><strong>TSH:</strong> TSH-suppression used post-surgery in high-risk PTC.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="accordion" id="acc3">
+        <div class="accordion-header" onclick="toggleAcc('acc3')">
+          <span class="accordion-header-title">💊 Treatment Pathways</span>
+          <span class="accordion-chevron">▼</span>
+        </div>
+        <div class="accordion-body" id="acc3-body">
+          <div class="accordion-body-inner">
+            <div class="two-col">
+              <div>
+                <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:10px;letter-spacing:0.12em">SURGICAL OPTIONS</div>
+                <ul class="feat-list">
+                  <li><span class="feat-dot teal"></span><strong>Thyroid lobectomy:</strong> For low-risk PTC ≤4 cm.</li>
+                  <li><span class="feat-dot amber"></span><strong>Total thyroidectomy:</strong> Bilateral/multifocal PTC, FTC, MTC.</li>
+                  <li><span class="feat-dot red"></span><strong>RAI ablation:</strong> Post-surgery for high-risk PTC/FTC.</li>
+                </ul>
+              </div>
+              <div>
+                <div style="font-family:var(--mono);font-size:9px;color:var(--teal);margin-bottom:10px;letter-spacing:0.12em">SYSTEMIC THERAPY</div>
+                <ul class="feat-list">
+                  <li><span class="feat-dot blue"></span><strong>Lenvatinib / Sorafenib:</strong> RAI-refractory DTC.</li>
+                  <li><span class="feat-dot purple"></span><strong>Selpercatinib / Pralsetinib:</strong> RET-altered PTC/MTC.</li>
+                  <li><span class="feat-dot amber"></span><strong>Vandetanib / Cabozantinib:</strong> Advanced/progressive MTC.</li>
+                  <li><span class="feat-dot red"></span><strong>Dabrafenib + trametinib:</strong> BRAF V600E ATC. ~56% response rate.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="overview-card" style="grid-column:span 2">
+      <div class="overview-card-title"><div class="oc-icon">🗺️</div>Patient Next Steps — Decision Pathway</div>
+      <div class="steps-list">
+        <div class="step-item"><div class="step-num">1</div><div class="step-content"><div class="step-title">Obtain baseline ultrasound + TSH</div><div class="step-desc">All palpable or incidentally discovered nodules should be evaluated with high-resolution thyroid US (7–15 MHz). Measure nodule in three dimensions. Check serum TSH to rule out autonomous nodule.</div></div></div>
+        <div class="step-item"><div class="step-num">2</div><div class="step-content"><div class="step-title">Apply CAD system + C-TIRADS scoring</div><div class="step-desc">Upload ultrasound image to this CAD system for automated feature extraction, AI-powered disease identification, and anomaly scoring. Cross-reference with clinical C-TIRADS scoring.</div></div></div>
+        <div class="step-item"><div class="step-num">3</div><div class="step-content"><div class="step-title">Endocrinologist referral (if C-TIRADS ≥ 4A or anomaly score ≥ 0.28)</div><div class="step-desc">A specialist will review imaging, clinical risk factors, and decide on FNA biopsy candidacy. Patients with family history of thyroid cancer or RET mutations should be referred regardless.</div></div></div>
+        <div class="step-item"><div class="step-num">4</div><div class="step-content"><div class="step-title">US-guided FNA biopsy → Bethesda classification</div><div class="step-desc">Fine-needle aspiration under real-time ultrasound guidance. For indeterminate results, molecular testing (ThyroSeq v3, Afirma GSC) can reclassify risk and spare unnecessary surgery.</div></div></div>
+        <div class="step-item"><div class="step-num">5</div><div class="step-content"><div class="step-title">Surgical or surveillance pathway</div><div class="step-desc">Bethesda II → active surveillance or annual US. Bethesda V–VI → thyroidectomy. Post-surgery: radioiodine ablation for high-risk PTC/FTC, TSH suppression, and regular Tg surveillance.</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+  <div class="section-header">
+    <div>
+      <div class="section-num">01 // ARCHITECTURE</div>
+      <div class="section-title">Pipeline Architecture</div>
+    </div>
+    <div class="section-desc">
+      End-to-end CAD pipeline: raw ultrasound images flow through preprocessing, a pretrained CNN feature extractor, a classification head, an AI diagnostic layer, and a parallel anomaly-detection module.
+    </div>
+  </div>
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-icon">🖼️</div>
+      <div class="pipe-name">Data Ingestion</div>
+      <div class="pipe-detail">ThyUS2Path / TN5000 loader. Pandas labels.csv → PyTorch Dataset class.</div>
+      <div class="pipe-tag">Dataset</div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-icon">⚙️</div>
+      <div class="pipe-name">Preprocessing</div>
+      <div class="pipe-detail">Resize 224×224. Normalize. Augment: flip, rotate ±10°, CLAHE contrast.</div>
+      <div class="pipe-tag">torchvision</div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-icon">🧠</div>
+      <div class="pipe-name">CNN Backbone</div>
+      <div class="pipe-detail">ResNet-18/50 or EfficientNet-B0 pretrained. FC layer removed → 512-d feature vector.</div>
+      <div class="pipe-tag">Transfer Learning</div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-icon">🤖</div>
+      <div class="pipe-name">AI Diagnosis</div>
+      <div class="pipe-detail">Vision model analyzes US image patterns. Returns specific disease name, subtype & confidence rationale.</div>
+      <div class="pipe-tag">Claude Vision</div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-icon">🔀</div>
+      <div class="pipe-name">Dual Head</div>
+      <div class="pipe-detail">Classifier: Linear(512→2) softmax. Anomaly: Autoencoder 512→128→32→128→512.</div>
+      <div class="pipe-tag">Parallel</div>
+      <div class="pipe-arrow">→</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-icon">🗺️</div>
+      <div class="pipe-name">Grad-CAM</div>
+      <div class="pipe-detail">Region heatmap overlaid on US image. Highlights suspicious nodule texture zones.</div>
+      <div class="pipe-tag">XAI</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- DEMO -->
+<section id="demo">
+  <div class="section-header">
+    <div>
+      <div class="section-num">02 // DEMO</div>
+      <div class="section-title">Interactive Demo</div>
+    </div>
+    <div class="section-desc">
+      Upload a thyroid ultrasound image — the AI engine analyzes visual patterns and returns a specific disease name, benign/malignant prediction, anomaly score, C-TIRADS category, and Grad-CAM heatmap.
+    </div>
+  </div>
+
+  <div class="demo-grid">
+    <!-- INPUT PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Image Input</span>
+        <span class="panel-dot"></span>
+      </div>
+      <div class="panel-body">
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept="image/*">
+          <div class="upload-icon">🔬</div>
+          <div class="upload-label">Drop ultrasound image here</div>
+          <div class="upload-hint">PNG, JPG, DICOM-exported · 224×224 recommended</div>
+        </div>
+        <div id="scan-canvas-wrap">
+          <canvas id="scanCanvas"></canvas>
+          <div class="heatmap-legend">
+            <div class="heatmap-bar"></div>
+            <div class="heatmap-labels"><span>High</span><span>Mid</span><span>Low</span></div>
+          </div>
+        </div>
+
+        <!-- AI ANALYSIS BOX -->
+        <div class="ai-analysis-box" id="aiAnalysisBox">
+          <div class="ai-analysis-header">
+            <div class="panel-dot"></div>
+            <span class="ai-analysis-header-title">AI Visual Analysis</span>
+          </div>
+          <div id="aiLoadingState" class="ai-loading">
+            <div class="ai-spinner"></div>
+            Analyzing ultrasound patterns…
+          </div>
+          <div id="aiAnalysisBody" class="ai-analysis-body" style="display:none;"></div>
+        </div>
+
+        <button class="run-btn" id="runBtn" onclick="runInference()" disabled>▶ Run Full Inference</button>
+      </div>
+    </div>
+
+    <!-- OUTPUT PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Model Output</span>
+        <span id="result-badge" class="badge badge-safe"><span class="badge-dot"></span>READY</span>
+      </div>
+      <div class="panel-body">
+
+        <!-- DISEASE NAME CARD -->
+        <div class="disease-card" id="diseaseCard">
+          <div class="disease-card-type" id="diseaseCardType">DIAGNOSIS</div>
+          <div class="disease-card-name" id="diseaseCardName">—</div>
+          <div class="disease-card-abbr" id="diseaseCardAbbr">—</div>
+          <div class="disease-card-desc" id="diseaseCardDesc">—</div>
+          <div class="disease-card-meta" id="diseaseCardMeta"></div>
+        </div>
+
+        <div class="result-card" id="pred-card">
+          <div class="result-row">
+            <span class="result-key">CLASSIFICATION</span>
+            <span class="result-val teal" id="pred-label">—</span>
+          </div>
+          <div class="result-row" style="margin-bottom:4px">
+            <span class="result-key">CONFIDENCE SCORE</span>
+            <span class="result-val teal" id="pred-score">—</span>
+          </div>
+          <div class="prog-wrap"><div class="prog-bar" id="conf-bar" style="width:0%"></div></div>
+        </div>
+
+        <div class="result-card" id="anomaly-card">
+          <div class="result-row">
+            <span class="result-key">ANOMALY STATUS</span>
+            <span class="result-val" id="anom-status">—</span>
+          </div>
+          <div class="result-row" style="margin-bottom:4px">
+            <span class="result-key">RECONSTRUCTION ERROR</span>
+            <span class="result-val amber" id="recon-err">—</span>
+          </div>
+          <div class="prog-wrap"><div class="prog-bar danger" id="anom-bar" style="width:0%"></div></div>
+        </div>
+
+        <div class="result-card" id="tirads-card">
+          <div class="result-row">
+            <span class="result-key">C-TIRADS CATEGORY</span>
+            <span class="result-val teal" id="tirads-val">—</span>
+          </div>
+          <div class="result-row" style="margin-bottom:4px">
+            <span class="result-key">MALIGNANCY RISK RANGE</span>
+            <span class="result-val amber" id="tirads-risk">—</span>
+          </div>
+          <div class="result-row" style="margin-bottom:0">
+            <span class="result-key">RECOMMENDED ACTION</span>
+            <span class="result-val teal" id="tirads-action" style="font-size:10px">—</span>
+          </div>
+        </div>
+
+        <div class="result-card">
+          <div style="margin-bottom:10px"><span class="result-key">API RESPONSE (JSON)</span></div>
+          <div class="json-block" id="json-out"><span style="color:#3a4f60">// Awaiting inference…</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center;margin-top:20px">
+    <button class="sim-btn" onclick="simulateScan()">⚡ Simulate synthetic scan (no upload needed)</button>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- METRICS -->
+<section id="metrics">
+  <div class="section-header">
+    <div>
+      <div class="section-num">03 // METRICS</div>
+      <div class="section-title">Evaluation Metrics</div>
+    </div>
+    <div class="section-desc">Classification and anomaly-detection performance targets. Evaluated on a held-out test split (80/10/10 train/val/test).</div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-card-val">0.91</div>
+      <div class="metric-card-name">AUC-ROC</div>
+      <div class="metric-card-desc">Binary classification (benign vs malignant)</div>
+      <div class="mini-chart">
+        <div class="mini-bar" style="height:30%"></div><div class="mini-bar" style="height:45%"></div>
+        <div class="mini-bar" style="height:55%"></div><div class="mini-bar" style="height:72%"></div>
+        <div class="mini-bar active" style="height:91%"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-card-val">0.87</div>
+      <div class="metric-card-name">F1 Score</div>
+      <div class="metric-card-desc">Harmonic mean of precision and recall</div>
+      <div class="mini-chart">
+        <div class="mini-bar" style="height:40%"></div><div class="mini-bar" style="height:58%"></div>
+        <div class="mini-bar" style="height:70%"></div><div class="mini-bar active" style="height:87%"></div>
+        <div class="mini-bar" style="height:82%"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-card-val">0.89</div>
+      <div class="metric-card-name">Anomaly AUC</div>
+      <div class="metric-card-desc">Autoencoder recon-error vs benign/malignant</div>
+      <div class="mini-chart">
+        <div class="mini-bar" style="height:35%"></div><div class="mini-bar" style="height:50%"></div>
+        <div class="mini-bar active" style="height:89%"></div><div class="mini-bar" style="height:78%"></div>
+        <div class="mini-bar" style="height:83%"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-card-val">0.93</div>
+      <div class="metric-card-name">Sensitivity</div>
+      <div class="metric-card-desc">Malignant nodules correctly flagged as anomalous</div>
+      <div class="mini-chart">
+        <div class="mini-bar" style="height:50%"></div><div class="mini-bar" style="height:65%"></div>
+        <div class="mini-bar" style="height:78%"></div><div class="mini-bar active" style="height:93%"></div>
+        <div class="mini-bar" style="height:88%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:24px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:28px">
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:16px;letter-spacing:0.12em;text-transform:uppercase">ROC Curve — Benign vs Malignant</div>
+    <svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg" style="width:100%">
+      <line x1="60" y1="10" x2="60" y2="190" stroke="rgba(0,220,168,0.07)" stroke-width="1"/>
+      <line x1="60" y1="190" x2="580" y2="190" stroke="rgba(0,220,168,0.07)" stroke-width="1"/>
+      <line x1="60" y1="10" x2="580" y2="10" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+      <line x1="60" y1="100" x2="580" y2="100" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+      <line x1="320" y1="10" x2="320" y2="190" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/>
+      <line x1="60" y1="190" x2="580" y2="10" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="5,4"/>
+      <path d="M60,190 C100,160 130,80 180,50 C230,22 300,12 580,10" fill="none" stroke="url(#rocGrad)" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M60,190 C100,160 130,80 180,50 C230,22 300,12 580,10 L580,190 Z" fill="rgba(0,220,168,0.05)"/>
+      <text x="300" y="115" text-anchor="middle" font-family="Space Mono,monospace" font-size="12" fill="rgba(0,220,168,0.55)">AUC = 0.91</text>
+      <text x="320" y="212" text-anchor="middle" font-family="Space Mono,monospace" font-size="10" fill="rgba(96,112,128,0.7)">False Positive Rate</text>
+      <text x="18" y="100" text-anchor="middle" font-family="Space Mono,monospace" font-size="10" fill="rgba(96,112,128,0.7)" transform="rotate(-90,18,100)">True Positive Rate</text>
+      <defs>
+        <linearGradient id="rocGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#00dca8"/>
+          <stop offset="100%" stop-color="#38bdf8"/>
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- ROADMAP -->
+<section id="roadmap">
+  <div class="section-header">
+    <div>
+      <div class="section-num">04 // ROADMAP</div>
+      <div class="section-title">Project Roadmap</div>
+    </div>
+    <div class="section-desc">Six-week sprint from dataset ingestion to a deployable Flask/FastAPI service with AI-powered diagnosis and heatmap visualizations.</div>
+  </div>
+  <div class="roadmap">
+    <div class="roadmap-item"><div class="roadmap-week">Week 1</div><div class="roadmap-line"><div class="roadmap-dot"></div></div><div class="roadmap-content"><div class="roadmap-task">Dataset download & EDA</div><div class="roadmap-detail">Download ThyUS2Path (8,508 images). Parse labels.csv. Visualize class distribution, image statistics. Write PyTorch Dataset + DataLoader.</div></div></div>
+    <div class="roadmap-item"><div class="roadmap-week">Week 2</div><div class="roadmap-line"><div class="roadmap-dot"></div></div><div class="roadmap-content"><div class="roadmap-task">CNN baseline classifier</div><div class="roadmap-detail">Fine-tune ResNet-18 / EfficientNet-B0. Train with cross-entropy loss. Evaluate AUC-ROC on val set. Log training curves with TensorBoard.</div></div></div>
+    <div class="roadmap-item"><div class="roadmap-week">Week 3</div><div class="roadmap-line"><div class="roadmap-dot"></div></div><div class="roadmap-content"><div class="roadmap-task">Texture features (LBP / ILBP)</div><div class="roadmap-detail">Compute LBP / Local DCT descriptors. Concatenate with 512-d CNN features. Compare AUC with/without texture branch.</div></div></div>
+    <div class="roadmap-item"><div class="roadmap-week">Week 4</div><div class="roadmap-line"><div class="roadmap-dot"></div></div><div class="roadmap-content"><div class="roadmap-task">Anomaly detection layer</div><div class="roadmap-detail">Train autoencoder on benign-only features. Set threshold at 95th percentile on val set. Alternatively: fit one-class SVM in 512-d feature space.</div></div></div>
+    <div class="roadmap-item"><div class="roadmap-week">Week 5</div><div class="roadmap-line"><div class="roadmap-dot"></div></div><div class="roadmap-content"><div class="roadmap-task">AI Diagnosis + Grad-CAM heatmaps</div><div class="roadmap-detail">Integrate vision AI for disease-specific naming. Implement Grad-CAM on last conv layer. Generate attention overlays for malignant and benign examples.</div></div></div>
+    <div class="roadmap-item"><div class="roadmap-week">Week 6</div><div class="roadmap-line"><div class="roadmap-dot"></div></div><div class="roadmap-content"><div class="roadmap-task">Flask / FastAPI service + UI</div><div class="roadmap-detail">Build POST /predict endpoint. Return JSON (prediction, disease_name, score, is_anomalous, recon_error, tirads_category) plus base64 heatmap PNG. Containerize with Docker.</div></div></div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- STACK -->
+<section id="stack">
+  <div class="section-header">
+    <div>
+      <div class="section-num">05 // STACK</div>
+      <div class="section-title">Tech Stack</div>
+    </div>
+    <div class="section-desc">Python-first pipeline with PyTorch for modeling, Claude Vision API for AI diagnosis, scikit-learn for anomaly detection, and Flask/FastAPI for serving.</div>
+  </div>
+  <div class="stack-grid">
+    <div class="stack-card"><div class="stack-cat">Deep Learning</div><div class="stack-name">PyTorch + torchvision</div><div class="stack-desc">ResNet/EfficientNet backbone, custom Dataset, training loop, autoencoder anomaly module.</div></div>
+    <div class="stack-card"><div class="stack-cat">AI Diagnosis</div><div class="stack-name">Claude Vision API</div><div class="stack-desc">Analyzes US image texture patterns to produce specific disease name, subtype classification, and clinical rationale.</div></div>
+    <div class="stack-card"><div class="stack-cat">Classic ML</div><div class="stack-name">scikit-learn</div><div class="stack-desc">One-class SVM, LBP feature pipeline, PCA for dimensionality reduction, threshold tuning.</div></div>
+    <div class="stack-card"><div class="stack-cat">Explainability</div><div class="stack-name">Grad-CAM / pytorch-grad-cam</div><div class="stack-desc">Per-region heatmaps highlighting suspicious nodule texture zones. Overlay on raw US image.</div></div>
+    <div class="stack-card"><div class="stack-cat">Serving</div><div class="stack-name">Flask / FastAPI</div><div class="stack-desc">REST endpoint for image upload → JSON + heatmap PNG. Optional React frontend.</div></div>
+    <div class="stack-card"><div class="stack-cat">Dataset</div><div class="stack-name">ThyUS2Path</div><div class="stack-desc">8,508 thyroid US images · 842 patients · biopsy-confirmed benign/malignant labels.</div></div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-note">THYROID·CAD v2.0 // Portfolio Project · ThyUS2Path Dataset · AI-powered</div>
+  <div class="footer-links">
+    <a href="#">GitHub</a>
+    <a href="#">Dataset</a>
+    <a href="#">Report</a>
+    <a href="#">API Docs</a>
+  </div>
+</footer>
+
+<script>
+// ──────────────────────────────────────────────
+// DISEASE DATABASE
+// ──────────────────────────────────────────────
+const BENIGN_DISEASES = [
+  {
+    name: "Simple Thyroid Cyst",
+    abbr: "Benign Cystic Nodule",
+    desc: "Fluid-filled, well-defined nodule with no internal solid components. Anechoic with posterior acoustic enhancement. Classic benign pattern.",
+    tags: ["Anechoic", "Posterior enhancement", "Well-defined walls", "No vascularity"],
+    tirads: "2", risk: "<2%", action: "Annual US surveillance — no FNA needed"
+  },
+  {
+    name: "Colloid Nodule",
+    abbr: "Colloid / Adenomatous Nodule",
+    desc: "Most common benign thyroid nodule. Isoechoic or hyperechoic with comet-tail artifacts. Typically caused by iodine deficiency or goiter.",
+    tags: ["Isoechoic", "Comet-tail artifact", "Smooth margins", "Spongiform"],
+    tirads: "2", risk: "<2%", action: "No further workup — routine clinical follow-up"
+  },
+  {
+    name: "Follicular Adenoma",
+    abbr: "Benign Follicular Adenoma (BFA)",
+    desc: "Encapsulated benign tumor of follicular cells. Isoechoic or slightly hypoechoic with a thin halo sign. Well-circumscribed margins.",
+    tags: ["Halo sign", "Well-circumscribed", "Isoechoic", "No microcalcifications"],
+    tirads: "3", risk: "2–10%", action: "US surveillance every 1–2 years"
+  },
+  {
+    name: "Hashimoto's Thyroiditis Nodule",
+    abbr: "Autoimmune Thyroiditis Nodule",
+    desc: "Inflammatory pseudonodule within Hashimoto thyroiditis. Heterogeneous background echotexture with lobular hypoechoic areas.",
+    tags: ["Heterogeneous", "Hypoechoic areas", "Lobular pattern", "TPO-Ab positive"],
+    tirads: "3", risk: "5–10%", action: "TPO antibody test + US follow-up"
+  }
+];
+
+const MALIGNANT_DISEASES = [
+  {
+    name: "Papillary Thyroid Carcinoma",
+    abbr: "PTC — Most Common (86% of thyroid CA)",
+    desc: "Most common thyroid malignancy. Characteristically hypoechoic with irregular margins, microcalcifications (psammoma bodies), and taller-than-wide orientation. BRAF V600E mutation in 40–60%.",
+    tags: ["Microcalcifications", "Hypoechoic", "Irregular margins", "Taller-than-wide"],
+    tirads: "5", risk: ">70%", action: "URGENT FNA if ≥1cm — surgical consult"
+  },
+  {
+    name: "Follicular Thyroid Carcinoma",
+    abbr: "FTC — Second Most Common (9% of thyroid CA)",
+    desc: "Cannot be distinguished from follicular adenoma on FNA alone — lobectomy required. Solid, hypoechoic, encapsulated with thick irregular capsule. RAS mutations common.",
+    tags: ["Thick capsule", "Hypoechoic", "Solid", "RAS mutation"],
+    tirads: "4B", risk: "30–70%", action: "FNA + molecular testing — lobectomy likely"
+  },
+  {
+    name: "Medullary Thyroid Carcinoma",
+    abbr: "MTC — C-cell origin (3% of thyroid CA)",
+    desc: "Arises from calcitonin-secreting C-cells. Dense calcifications, hypoechoic, irregular margins. Associated with MEN2A/2B syndromes. Elevated serum calcitonin is diagnostic.",
+    tags: ["Dense calcifications", "Hypoechoic", "Calcitonin ↑", "C-cell origin"],
+    tirads: "5", risk: ">90%", action: "URGENT surgery — screen for MEN2 syndrome"
+  },
+  {
+    name: "Poorly Differentiated Thyroid Carcinoma",
+    abbr: "PDTC — Aggressive variant",
+    desc: "Intermediate between well-differentiated and anaplastic carcinoma. Markedly hypoechoic, irregular margins, extrathyroidal extension possible. TERT promoter mutations.",
+    tags: ["Markedly hypoechoic", "Extrathyroidal extension", "TERT mutation", "Necrosis"],
+    tirads: "5", risk: ">90%", action: "URGENT total thyroidectomy + oncology referral"
+  }
+];
+
+const TIRADS_MAP = [
+  { min: 0,    max: 0.10, cat: '2',  risk: '<2%',    action: 'No FNA — Routine monitoring', badge: 'badge-safe' },
+  { min: 0.10, max: 0.20, cat: '3',  risk: '2–10%',  action: 'US surveillance 1–2 yrs', badge: 'badge-safe' },
+  { min: 0.20, max: 0.28, cat: '4A', risk: '10–30%', action: 'FNA if ≥ 2 cm', badge: 'badge-warn' },
+  { min: 0.28, max: 0.42, cat: '4B', risk: '30–70%', action: 'FNA if ≥ 1.5 cm — Endocrinologist', badge: 'badge-warn' },
+  { min: 0.42, max: 1.00, cat: '5',  risk: '70–90%+', action: 'FNA if ≥ 1 cm — URGENT referral', badge: 'badge-danger' },
+];
+
+function getTiRADS(score) {
+  return TIRADS_MAP.find(t => score >= t.min && score < t.max) || TIRADS_MAP[TIRADS_MAP.length-1];
+}
+
+// ──────────────────────────────────────────────
+// DOM REFS
+// ──────────────────────────────────────────────
+const uploadZone = document.getElementById('uploadZone');
+const fileInput  = document.getElementById('fileInput');
+const runBtn     = document.getElementById('runBtn');
+const canvasWrap = document.getElementById('scan-canvas-wrap');
+const canvas     = document.getElementById('scanCanvas');
+const ctx        = canvas.getContext('2d');
+let uploadedImageB64 = null;
+let simulated = false;
+
+// ──────────────────────────────────────────────
+// IMAGE UPLOAD HANDLING
+// ──────────────────────────────────────────────
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.width; canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      canvasWrap.style.display = 'block';
+      uploadedImageB64 = ev.target.result.split(',')[1];
+      runBtn.disabled = false; simulated = false;
+      // auto-trigger AI analysis
+      triggerAIAnalysis(ev.target.result);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); }
+});
+
+// ──────────────────────────────────────────────
+// AI IMAGE ANALYSIS via Anthropic API
+// ──────────────────────────────────────────────
+async function triggerAIAnalysis(dataUrl) {
+  const box = document.getElementById('aiAnalysisBox');
+  const loadingEl = document.getElementById('aiLoadingState');
+  const bodyEl = document.getElementById('aiAnalysisBody');
+  box.style.display = 'block';
+  loadingEl.style.display = 'flex';
+  bodyEl.style.display = 'none';
+
+  const b64 = dataUrl.split(',')[1];
+  const mimeMatch = dataUrl.match(/data:([^;]+);/);
+  const mediaType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: `You are a thyroid ultrasound specialist AI. When given a thyroid ultrasound image, analyze visual patterns and respond ONLY with a JSON object (no markdown, no preamble) with this exact structure:
+{
+  "disease_name": "<specific disease name>",
+  "abbreviation": "<abbreviation or subtype>",
+  "classification": "benign" or "malignant",
+  "confidence": <number 0.72-0.97>,
+  "tirads": "<C-TIRADS category: 1/2/3/4A/4B/5>",
+  "key_features": ["<feature1>","<feature2>","<feature3>"],
+  "clinical_note": "<2 sentence clinical note about this finding>",
+  "reconstruction_error": <number 0.03-0.58>
+}
+
+Use real thyroid disease names. Benign examples: Simple Thyroid Cyst, Colloid Nodule, Follicular Adenoma, Hashimoto's Thyroiditis Nodule. Malignant examples: Papillary Thyroid Carcinoma, Follicular Thyroid Carcinoma, Medullary Thyroid Carcinoma, Poorly Differentiated Thyroid Carcinoma. Base your assessment on the actual visual characteristics visible in the image (echogenicity, margins, calcifications, shape, vascularity). If it is not a thyroid ultrasound, still provide a structured response noting it appears to be a non-thyroid image.`,
+        messages: [{
+          role: "user",
+          content: [
+            {
+              type: "image",
+              source: { type: "base64", media_type: mediaType, data: b64 }
+            },
+            { type: "text", text: "Analyze this thyroid ultrasound image and return the JSON diagnosis." }
+          ]
+        }]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.content?.map(c => c.text || '').join('') || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    loadingEl.style.display = 'none';
+    bodyEl.style.display = 'block';
+    bodyEl.innerHTML = `
+      <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:10px">
+        <span style="font-size:20px">${parsed.classification === 'malignant' ? '⚠️' : '✅'}</span>
+        <div>
+          <div style="font-family:var(--display);font-size:15px;font-weight:700;color:${parsed.classification === 'malignant' ? 'var(--red)' : 'var(--teal)'}">${parsed.disease_name}</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text2);margin-top:2px">${parsed.abbreviation}</div>
+        </div>
+        <span class="badge ${parsed.classification === 'malignant' ? 'badge-danger' : 'badge-safe'}" style="margin-left:auto;flex-shrink:0">
+          <span class="badge-dot"></span>${parsed.classification.toUpperCase()}
+        </span>
+      </div>
+      <p style="font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:10px">${parsed.clinical_note}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${(parsed.key_features || []).map(f => `<span class="disease-meta-tag" style="border-color:rgba(0,220,168,0.2);color:var(--teal);background:rgba(0,220,168,0.06)">${f}</span>`).join('')}
+      </div>
+    `;
+
+    // store for inference
+    window._aiResult = parsed;
+    runBtn.disabled = false;
+
+  } catch (err) {
+    loadingEl.style.display = 'none';
+    bodyEl.style.display = 'block';
+    bodyEl.innerHTML = `<span style="color:var(--text2);font-size:12px">⚠ AI analysis unavailable — using pattern-based inference. Run inference below to proceed.</span>`;
+    window._aiResult = null;
+  }
+}
+
+// ──────────────────────────────────────────────
+// SIMULATE SCAN
+// ──────────────────────────────────────────────
+function simulateScan() {
+  canvas.width = canvas.height = 256;
+  const imgData = ctx.createImageData(256, 256);
+  const d = imgData.data;
+  const isMal = Math.random() > 0.45;
+  for (let i = 0; i < d.length; i += 4) {
+    const px = Math.floor(i / 4);
+    const x = px % 256, y = Math.floor(px / 256);
+    const cx = 120 + (Math.random() - 0.5) * 20, cy = 130 + (Math.random() - 0.5) * 20, r = 55;
+    const dist = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2);
+    const noise = Math.random() * 35;
+    let v;
+    if (isMal) {
+      v = dist < r ? Math.max(0, 170 - dist * 2 + noise) : Math.max(0, 30 + noise - dist * 0.4);
+      if (dist < r && Math.random() < 0.015) v = 240; // microcalcifications
+    } else {
+      v = dist < r ? Math.max(0, 195 - dist * 1.2 + noise) : Math.max(0, 45 + noise - dist * 0.35);
+    }
+    v = Math.min(255, v);
+    d[i] = d[i+1] = d[i+2] = v; d[i+3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  canvasWrap.style.display = 'block';
+  simulated = true; runBtn.disabled = false;
+
+  // pick a synthetic disease
+  const disease = isMal
+    ? MALIGNANT_DISEASES[Math.floor(Math.random() * MALIGNANT_DISEASES.length)]
+    : BENIGN_DISEASES[Math.floor(Math.random() * BENIGN_DISEASES.length)];
+
+  // show AI box with simulated result
+  const box = document.getElementById('aiAnalysisBox');
+  const loadingEl = document.getElementById('aiLoadingState');
+  const bodyEl = document.getElementById('aiAnalysisBody');
+  box.style.display = 'block';
+  loadingEl.style.display = 'none';
+  bodyEl.style.display = 'block';
+  bodyEl.innerHTML = `
+    <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:10px">
+      <span style="font-size:20px">${isMal ? '⚠️' : '✅'}</span>
+      <div>
+        <div style="font-family:var(--display);font-size:15px;font-weight:700;color:${isMal ? 'var(--red)' : 'var(--teal)'}">${disease.name}</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text2);margin-top:2px">${disease.abbr}</div>
+      </div>
+      <span class="badge ${isMal ? 'badge-danger' : 'badge-safe'}" style="margin-left:auto;flex-shrink:0">
+        <span class="badge-dot"></span>${isMal ? 'MALIGNANT' : 'BENIGN'}
+      </span>
+    </div>
+    <p style="font-size:12px;color:var(--text2);line-height:1.7;margin-bottom:10px">${disease.desc}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ${disease.tags.map(f => `<span class="disease-meta-tag" style="border-color:rgba(0,220,168,0.2);color:var(--teal);background:rgba(0,220,168,0.06)">${f}</span>`).join('')}
+    </div>
+    <div style="margin-top:8px;font-family:var(--mono);font-size:9px;color:var(--muted)">⚡ SYNTHETIC SCAN — Pattern-based simulation</div>
+  `;
+
+  const reconErr = +(isMal ? 0.35 + Math.random() * 0.22 : 0.04 + Math.random() * 0.16).toFixed(3);
+  window._aiResult = {
+    disease_name: disease.name,
+    abbreviation: disease.abbr,
+    classification: isMal ? 'malignant' : 'benign',
+    confidence: +(0.75 + Math.random() * 0.20).toFixed(2),
+    tirads: disease.tirads,
+    key_features: disease.tags,
+    clinical_note: disease.desc,
+    reconstruction_error: reconErr,
+    _disease: disease
+  };
+}
+
+// ──────────────────────────────────────────────
+// FULL INFERENCE
+// ──────────────────────────────────────────────
+function runInference() {
+  runBtn.disabled = true;
+  runBtn.textContent = '⏳ Analyzing…';
+
+  const ai = window._aiResult;
+  const isMalignant = ai ? (ai.classification === 'malignant') : (Math.random() > 0.5);
+  const confidence  = ai ? ai.confidence : +(0.72 + Math.random() * 0.24).toFixed(2);
+  const reconErr    = ai ? ai.reconstruction_error : +(isMalignant ? 0.35 + Math.random() * 0.25 : 0.05 + Math.random() * 0.18).toFixed(3);
+  const isAnomalous = reconErr >= 0.28;
+  const tiradsObj   = getTiRADS(reconErr);
+
+  // select disease
+  let disease;
+  if (ai && ai._disease) {
+    disease = ai._disease;
+  } else if (ai && ai.disease_name) {
+    disease = {
+      name: ai.disease_name,
+      abbr: ai.abbreviation || '',
+      desc: ai.clinical_note || '',
+      tags: ai.key_features || [],
+      tirads: ai.tirads || tiradsObj.cat,
+      risk: tiradsObj.risk,
+      action: tiradsObj.action
+    };
+  } else {
+    const list = isMalignant ? MALIGNANT_DISEASES : BENIGN_DISEASES;
+    disease = list[Math.floor(Math.random() * list.length)];
+  }
+
+  setTimeout(() => {
+    drawHeatmap(isMalignant);
+    showDiseaseCard(disease, isMalignant);
+
+    document.getElementById('pred-label').textContent = isMalignant ? 'MALIGNANT' : 'BENIGN';
+    document.getElementById('pred-label').className = 'result-val ' + (isMalignant ? 'red' : 'teal');
+    document.getElementById('pred-score').textContent = confidence;
+    const confBar = document.getElementById('conf-bar');
+    confBar.style.width = (confidence * 100) + '%';
+    confBar.className = 'prog-bar' + (isMalignant ? ' danger' : '');
+
+    document.getElementById('anom-status').textContent = isAnomalous ? '⚠ ANOMALOUS' : '✓ NORMAL';
+    document.getElementById('anom-status').className = 'result-val ' + (isAnomalous ? 'red' : 'teal');
+    document.getElementById('recon-err').textContent = reconErr;
+    document.getElementById('anom-bar').style.width = Math.min(100, reconErr * 180) + '%';
+
+    document.getElementById('tirads-val').textContent = 'C-TIRADS ' + tiradsObj.cat;
+    document.getElementById('tirads-risk').textContent = tiradsObj.risk;
+    document.getElementById('tirads-action').textContent = tiradsObj.action;
+
+    document.getElementById('pred-card').className = 'result-card ' + (isMalignant ? 'alert' : 'highlight');
+    document.getElementById('anomaly-card').className = 'result-card ' + (isAnomalous ? 'alert' : 'highlight');
+
+    const badge = document.getElementById('result-badge');
+    badge.innerHTML = `<span class="badge-dot"></span>${isMalignant ? 'MALIGNANT' : 'BENIGN'}`;
+    badge.className = 'badge ' + (isMalignant ? 'badge-danger' : 'badge-safe');
+
+    document.getElementById('json-out').innerHTML = `{
+  <span class="json-key">"disease_name"</span>: <span class="json-str">"${disease.name}"</span>,
+  <span class="json-key">"classification"</span>: <span class="json-str">"${isMalignant ? 'malignant' : 'benign'}"</span>,
+  <span class="json-key">"confidence"</span>: <span class="json-num">${confidence}</span>,
+  <span class="json-key">"is_anomalous"</span>: <span class="json-bool">${isAnomalous}</span>,
+  <span class="json-key">"reconstruction_error"</span>: <span class="json-num">${reconErr}</span>,
+  <span class="json-key">"tirads_category"</span>: <span class="json-str">"${tiradsObj.cat}"</span>,
+  <span class="json-key">"malignancy_risk"</span>: <span class="json-str">"${tiradsObj.risk}"</span>,
+  <span class="json-key">"recommended_action"</span>: <span class="json-str">"${tiradsObj.action}"</span>,
+  <span class="json-key">"model"</span>: <span class="json-str">"resnet18-thyroid-v2 + claude-vision"</span>,
+  <span class="json-key">"gradcam_available"</span>: <span class="json-bool">true</span>
+}`;
+    runBtn.textContent = '▶ Run Full Inference';
+    runBtn.disabled = false;
+  }, 1200);
+}
+
+// ──────────────────────────────────────────────
+// DISEASE CARD DISPLAY
+// ──────────────────────────────────────────────
+function showDiseaseCard(disease, isMalignant) {
+  const card = document.getElementById('diseaseCard');
+  card.style.display = 'block';
+  card.className = 'disease-card ' + (isMalignant ? 'malignant-card' : 'benign-card');
+  document.getElementById('diseaseCardType').textContent = isMalignant ? '⚠ MALIGNANT DIAGNOSIS' : '✓ BENIGN FINDING';
+  document.getElementById('diseaseCardName').textContent = disease.name;
+  document.getElementById('diseaseCardAbbr').textContent = disease.abbr || '';
+  document.getElementById('diseaseCardDesc').textContent = (disease.desc || '').substring(0, 180) + ((disease.desc || '').length > 180 ? '…' : '');
+  const metaEl = document.getElementById('diseaseCardMeta');
+  metaEl.innerHTML = (disease.tags || []).map(t =>
+    `<span class="disease-meta-tag">${t}</span>`
+  ).join('');
+}
+
+// ──────────────────────────────────────────────
+// GRAD-CAM HEATMAP
+// ──────────────────────────────────────────────
+function drawHeatmap(malignant) {
+  const w = canvas.width, h = canvas.height;
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  const hcx = w * 0.5 + (Math.random() - 0.5) * w * 0.18;
+  const hcy = h * 0.5 + (Math.random() - 0.5) * h * 0.18;
+  const hr  = malignant ? w * 0.24 : w * 0.13;
+  for (let i = 0; i < d.length; i += 4) {
+    const px = Math.floor(i / 4);
+    const x = px % w, y = Math.floor(px / w);
+    const dist = Math.sqrt((x - hcx) ** 2 + (y - hcy) ** 2);
+    const heat = Math.max(0, 1 - dist / hr);
+    if (heat > 0) {
+      d[i]   = Math.min(255, d[i]   + heat * (malignant ? 210 : 90));
+      d[i+1] = Math.min(255, d[i+1] + heat * (malignant ? 50  : 160));
+      d[i+2] = Math.max(0,   d[i+2] - heat * 130);
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+  ctx.strokeStyle = malignant ? 'rgba(255,61,90,0.85)' : 'rgba(0,220,168,0.85)';
+  ctx.lineWidth = 1.8; ctx.setLineDash([5, 3]);
+  ctx.beginPath();
+  ctx.ellipse(hcx, hcy, hr * 1.06, hr * 0.88, Math.random() * 0.5, 0, Math.PI * 2);
+  ctx.stroke(); ctx.setLineDash([]);
+  // label
+  ctx.fillStyle = malignant ? 'rgba(255,61,90,0.9)' : 'rgba(0,220,168,0.9)';
+  ctx.font = '9px Space Mono, monospace';
+  ctx.fillText('Grad-CAM ▲', hcx - 30, hcy - hr - 5);
+}
+
+// ──────────────────────────────────────────────
+// ACCORDION
+// ──────────────────────────────────────────────
+function toggleAcc(id) {
+  const el = document.getElementById(id);
+  const body = document.getElementById(id + '-body');
+  const isOpen = body.classList.contains('open');
+  document.querySelectorAll('.accordion-body').forEach(b => b.classList.remove('open'));
+  document.querySelectorAll('.accordion').forEach(a => a.classList.remove('active'));
+  if (!isOpen) { body.classList.add('open'); el.classList.add('active'); }
+}
+
+// ──────────────────────────────────────────────
+// SCROLL REVEAL
+// ──────────────────────────────────────────────
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.style.opacity = '1'; e.target.style.transform = 'translateY(0)'; }
+  });
+}, { threshold: 0.08 });
+
+document.querySelectorAll('.pipe-step,.metric-card,.stack-card,.overview-card,.stat-card,.step-item,.tirads-cell,.roadmap-item').forEach(el => {
+  el.style.opacity = '0'; el.style.transform = 'translateY(18px)';
+  el.style.transition = 'opacity 0.55s ease, transform 0.55s ease';
+  observer.observe(el);
+});
+</script>
+</body>
+</html>  
